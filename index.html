@@ -19,19 +19,8 @@
     align-items: center;
     height: 100vh;
     cursor: pointer;
-    user-select: none;
   }
   canvas {
-    display: block;
-  }
-  #matrix-canvas {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 15;
-    display: none;
-  }
-  #matrix-canvas.active {
     display: block;
   }
   #header {
@@ -50,7 +39,7 @@
     text-shadow: 0 0 24px rgba(255, 160, 195, 0.35);
     opacity: 0;
     animation: fadeInHeader 2.4s ease-out 0.6s forwards;
-    z-index: 20;
+    z-index: 10;
   }
   @keyframes fadeInHeader {
     0% {
@@ -71,22 +60,17 @@
     letter-spacing: 2px;
     pointer-events: none;
     text-transform: uppercase;
-    z-index: 20;
   }
 </style>
 </head>
 <body>
 <header id="header">To the prettiest person</header>
 <canvas id="canvas"></canvas>
-<canvas id="matrix-canvas"></canvas>
 <div id="hint">Click to regrow</div>
 
 <script>
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d', { alpha: false });
-
-const matrixCanvas = document.getElementById('matrix-canvas');
-const mctx = matrixCanvas.getContext('2d');
 
 // Offscreen buffer for 3D geometry and brightness/color sampling
 const buffer = document.createElement('canvas');
@@ -101,41 +85,14 @@ const GLYPHS = " .·:-=+*#%@0123456789";
 let startTime = performance.now();
 let flowers = [];
 
-// Hidden button tracking & Matrix "I love you" rain state
-let secretFlowerHead = null;
-let isFlooding = false;
-let matrixColumns = [];
-const MATRIX_FONT_SIZE = 15;
-
 function resize() {
   width = canvas.width = window.innerWidth;
   height = canvas.height = window.innerHeight;
-  matrixCanvas.width = width;
-  matrixCanvas.height = height;
-
   cols = Math.ceil(width / CELL_SIZE);
   rows = Math.ceil(height / CELL_SIZE);
   buffer.width = cols;
   buffer.height = rows;
-
-  initMatrixColumns();
   initGarden();
-}
-
-function initMatrixColumns() {
-  const colSpacing = 96;
-  const numCols = Math.max(5, Math.ceil(width / colSpacing));
-  matrixColumns = [];
-
-  for (let i = 0; i < numCols; i++) {
-    matrixColumns.push({
-      x: i * colSpacing + colSpacing * 0.5,
-      y: -Math.random() * height * 0.6,
-      speed: 2.5 + Math.random() * 3.5,
-      length: 7 + Math.floor(Math.random() * 10),
-      hue: Math.random() > 0.25 ? 340 + Math.random() * 25 : 135
-    });
-  }
 }
 
 function initGarden() {
@@ -151,10 +108,9 @@ function initGarden() {
 
   // A lush arrangement featuring both Tulips and Lilies springing upward
   flowers = [
-    // Far Left Lily (Deep Sapphire & Electric Cyan) — HIDDEN BUTTON FLOWER
+    // Left Lily (Deep Sapphire & Electric Cyan)
     {
       type: 'lily',
-      isSecret: true,
       baseX: cx - cols * 0.16,
       baseY: baseY,
       targetX: cx - cols * 0.22,
@@ -312,6 +268,7 @@ function drawTulip(f, head, growProgress, bloomProgress) {
   bctx.translate(head.x, head.y);
   bctx.rotate(head.angle * 0.4);
 
+  // Petal layers with colored gradient shading
   for (let side of [-1, 1]) {
     bctx.save();
     bctx.rotate(side * (0.1 + open * 0.3));
@@ -329,6 +286,7 @@ function drawTulip(f, head, growProgress, bloomProgress) {
     bctx.restore();
   }
 
+  // Center core petal
   const centerGrad = bctx.createLinearGradient(0, 0, 0, -size * 1.2);
   centerGrad.addColorStop(0, encodeColor(0.3, f.hueBase, 90));
   centerGrad.addColorStop(0.5, encodeColor(0.75, (f.hueBase + f.hueTip) * 0.5, 80));
@@ -379,6 +337,7 @@ function drawLily(f, head, growProgress, bloomProgress) {
     bctx.restore();
   }
 
+  // Stamens
   if (open > 0.3) {
     const stamenScale = (open - 0.3) / 0.7;
     for (let s = -2; s <= 2; s++) {
@@ -404,66 +363,6 @@ function drawLily(f, head, growProgress, bloomProgress) {
   bctx.restore();
 }
 
-// Render Matrix-style falling columns of "I love you"
-function drawMatrixFlood() {
-  if (!isFlooding) return;
-
-  mctx.clearRect(0, 0, width, height);
-  mctx.font = `bold ${MATRIX_FONT_SIZE}px "Courier New", monospace`;
-  mctx.textAlign = 'center';
-  mctx.textBaseline = 'middle';
-
-  const lineStep = MATRIX_FONT_SIZE * 1.45;
-
-  for (let i = 0; i < matrixColumns.length; i++) {
-    const col = matrixColumns[i];
-
-    for (let k = 0; k < col.length; k++) {
-      const yPos = col.y - k * lineStep;
-      if (yPos < -lineStep || yPos > height + lineStep) continue;
-
-      const fadeRatio = 1 - k / col.length;
-      const isLead = k === 0;
-
-      if (isLead) {
-        mctx.fillStyle = 'rgba(255, 250, 252, 0.98)';
-        mctx.shadowColor = `hsla(${col.hue}, 95%, 65%, 0.95)`;
-        mctx.shadowBlur = 10;
-      } else {
-        mctx.shadowBlur = 0;
-        const alpha = Math.max(0.12, fadeRatio * 0.92);
-        const lightness = 45 + fadeRatio * 28;
-        mctx.fillStyle = `hsla(${col.hue}, 90%, ${lightness}%, ${alpha})`;
-      }
-
-      mctx.fillText('I love you', col.x, yPos);
-    }
-
-    mctx.shadowBlur = 0;
-    col.y += col.speed;
-
-    if (col.y - col.length * lineStep > height) {
-      col.y = -Math.random() * 160;
-      col.speed = 2.5 + Math.random() * 3.5;
-      col.length = 7 + Math.floor(Math.random() * 10);
-      col.hue = Math.random() > 0.25 ? 340 + Math.random() * 25 : 135;
-    }
-  }
-}
-
-function startLoveNoteFlood() {
-  if (isFlooding) return;
-  isFlooding = true;
-  initMatrixColumns();
-  matrixCanvas.classList.add('active');
-}
-
-function stopLoveNoteFlood() {
-  isFlooding = false;
-  matrixCanvas.classList.remove('active');
-  mctx.clearRect(0, 0, width, height);
-}
-
 function render(now) {
   const elapsed = (now - startTime) / 1000;
 
@@ -479,17 +378,6 @@ function render(now) {
     const sway = Math.sin(now * 0.0015 + f.swayPhase) * (cols * 0.012) * growProgress;
 
     const head = drawStemAndLeaves(f, growProgress, bloomProgress, sway);
-
-    // Generous blossom hitbox centered on the far-left lily's colorful petals
-    if (f.isSecret) {
-      const bloomSize = f.scale * easeOutCubic(Math.min(1, Math.max(0, (growProgress - 0.25) / 0.75)));
-      secretFlowerHead = {
-        x: head.x * CELL_SIZE,
-        y: (head.y - bloomSize * 0.45) * CELL_SIZE,
-        radius: Math.max(60, bloomSize * 1.35 * CELL_SIZE)
-      };
-    }
-
     if (f.type === 'tulip') {
       drawTulip(f, head, growProgress, bloomProgress);
     } else {
@@ -520,6 +408,7 @@ function render(now) {
       const hue = (g / 255) * 360;
       const sat = (b / 255) * 100;
 
+      // Mix numeric glyphs on bright edges with ASCII symbols in shades
       let char;
       if (brightness > 0.58) {
         const nums = "0597281634";
@@ -535,34 +424,12 @@ function render(now) {
     }
   }
 
-  drawMatrixFlood();
   requestAnimationFrame(render);
 }
 
-window.addEventListener('click', (e) => {
-  if (secretFlowerHead) {
-    const dx = e.clientX - secretFlowerHead.x;
-    const dy = e.clientY - secretFlowerHead.y;
-    const distance = Math.hypot(dx, dy);
-
-    if (distance <= secretFlowerHead.radius) {
-      if (!isFlooding) {
-        startLoveNoteFlood();
-      }
-      return;
-    }
-  }
-
-  if (isFlooding) {
-    stopLoveNoteFlood();
-  }
-  initGarden();
-});
-
 window.addEventListener('resize', resize);
+window.addEventListener('click', initGarden);
 
 resize();
 requestAnimationFrame(render);
 </script>
-</body>
-</html>
