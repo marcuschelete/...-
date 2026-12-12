@@ -124,7 +124,7 @@ function resize() {
 }
 
 function initMatrixColumns() {
-  // Space columns wide enough for "I LOVE YOU" vertical streams
+  // Space columns wide enough for "I love you" vertical streams
   const colSpacing = 96;
   const numCols = Math.max(4, Math.ceil(width / colSpacing));
   matrixColumns = [];
@@ -154,9 +154,10 @@ function initGarden() {
 
   // A lush arrangement featuring both Tulips and Lilies springing upward
   flowers = [
-    // Left Lily (Deep Sapphire & Electric Cyan)
+    // Far Left Lily (Deep Sapphire & Electric Cyan) — HIDDEN BUTTON FLOWER
     {
       type: 'lily',
+      isSecret: true,
       baseX: cx - cols * 0.16,
       baseY: baseY,
       targetX: cx - cols * 0.22,
@@ -170,10 +171,9 @@ function initGarden() {
       hueTip: 185,
       leafSide: -1
     },
-    // Center-Left Tulip (Vibrant Crimson & Gold) — HIDDEN BUTTON FLOWER
+    // Center-Left Tulip (Vibrant Crimson & Gold)
     {
       type: 'tulip',
-      isSecret: true,
       baseX: cx - cols * 0.06,
       baseY: baseY,
       targetX: cx - cols * 0.08,
@@ -463,16 +463,10 @@ function drawMatrixFlood() {
 }
 
 function startLoveNoteFlood() {
-  if (!isFlooding) {
-    isFlooding = true;
-    initMatrixColumns();
-    matrixCanvas.classList.add('active');
-  } else {
-    // Clicking the secret flower again speeds up/boosts active streams briefly
-    matrixColumns.forEach(col => {
-      col.speed = Math.min(8, col.speed + 1.1);
-    });
-  }
+  if (isFlooding) return;
+  isFlooding = true;
+  initMatrixColumns();
+  matrixCanvas.classList.add('active');
 }
 
 function stopLoveNoteFlood() {
@@ -497,13 +491,13 @@ function render(now) {
 
     const head = drawStemAndLeaves(f, growProgress, bloomProgress, sway);
 
-    // Update hitbox for the hidden button on the secret flower's bloom
+    // Update generous blossom hitbox centered on the far-left lily's colorful petals
     if (f.isSecret) {
       const bloomSize = f.scale * easeOutCubic(Math.min(1, Math.max(0, (growProgress - 0.25) / 0.75)));
       secretFlowerHead = {
         x: head.x * CELL_SIZE,
-        y: (head.y - bloomSize * 0.55) * CELL_SIZE,
-        radius: Math.max(36, bloomSize * 0.75 * CELL_SIZE)
+        y: (head.y - bloomSize * 0.5) * CELL_SIZE,
+        radius: Math.max(48, bloomSize * 1.15 * CELL_SIZE)
       };
     }
 
@@ -559,7 +553,9 @@ function render(now) {
   requestAnimationFrame(render);
 }
 
-// Click handler: check if user clicked the hidden button inside the center-left crimson tulip
+// Click handler:
+// - Clicking anywhere on the far-left lily's blossom area starts the flood once (subsequent clicks on it do nothing).
+// - Clicking anywhere else stops the flood (if active) and regrows the flowers.
 window.addEventListener('click', (e) => {
   if (secretFlowerHead) {
     const dx = e.clientX - secretFlowerHead.x;
@@ -567,12 +563,13 @@ window.addEventListener('click', (e) => {
     const distance = Math.hypot(dx, dy);
 
     if (distance <= secretFlowerHead.radius) {
-      startLoveNoteFlood();
-      return; // Don't reset the garden when triggering the secret button
+      if (!isFlooding) {
+        startLoveNoteFlood();
+      }
+      return;
     }
   }
 
-  // Clicking anywhere else stops the Matrix flood (if active) and regrows the garden
   if (isFlooding) {
     stopLoveNoteFlood();
   }
